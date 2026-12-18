@@ -1,6 +1,6 @@
 # Colophon — Claude Code working notes
 
-Colophon is a free, private, **fully-local** Android audiobook player. Current version: **0.9.46**.
+Colophon is a free, private, **fully-local** Android audiobook player. Current version: **0.9.47**.
 The deeper reference is the project doc `COLOPHON_PROJECT_HANDOFF.md` (kept in the Claude project, and alongside this file if copied in) — read it for app behavior, design tokens, and history.
 
 ## Hard invariants — do not break
@@ -35,7 +35,7 @@ The deeper reference is the project doc `COLOPHON_PROJECT_HANDOFF.md` (kept in t
 
 1. Make the change. Bump **both** `versionCode` and `versionName` in `app/build.gradle.kts`.
 2. Rewrite `docs/release-notes.md` (it becomes the release description).
-3. Run the tests. Commit on `main` and push.
+3. Run the tests. Commit on `main`, then run `scripts/release.sh`: it pushes, waits for the release, and installs it on the connected phone.
 4. Pushing a new `versionName` triggers the **"Build and release"** GitHub Actions workflow, which builds, signs, and publishes `colophon.apk`. Confirm *that* workflow (not "pages-build-deployment") goes green and the new tag exists.
 5. Transient CI flakes (Robolectric `nativeruntime`, KSP resolution): `gh run rerun <id> --failed`.
 

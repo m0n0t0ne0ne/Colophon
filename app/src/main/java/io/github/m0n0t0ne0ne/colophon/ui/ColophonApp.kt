@@ -145,6 +145,10 @@ private fun PlayerRoute(vm: AppViewModel, nav: NavHostController, id: Long) {
     val dogearOverride by vm.dogearOverride.collectAsStateWithLifecycle()
     val dogearOpacity by vm.dogearOpacity.collectAsStateWithLifecycle()
     val romanSeries by vm.romanSeries.collectAsStateWithLifecycle()
+    val shakeOn by vm.sleepShake.collectAsStateWithLifecycle()
+    val shakeMin by vm.sleepShakeMin.collectAsStateWithLifecycle()
+    val shakeStrength by vm.shakeStrength.collectAsStateWithLifecycle()
+    val shakeTest = vm.hub.shakeTest.collectAsStateWithLifecycle()
     val b = book ?: return
     var colors by remember { mutableStateOf(ArtColors(C.Raised, C.Accent)) }
     LaunchedEffect(b.coverPath) { colors = vm.artColors(b.coverPath) }
@@ -173,7 +177,12 @@ private fun PlayerRoute(vm: AppViewModel, nav: NavHostController, id: Long) {
             onAccent = { vm.setAccent(id, it) },
             onDogear = { vm.setDogear(id, it) },
             onDogearOpacity = { vm.setDogearOpacity(id, it) },
+            onShakeStrength = vm::setShakeStrength,
+            onShakeTest = { on -> if (on) vm.hub.startShakeTest() else vm.hub.stopShakeTest() },
         ),
+        shakeExtendMin = shakeMin.takeIf { shakeOn },
+        shakeStrength = shakeStrength,
+        shakeTest = { shakeTest.value },
     )
 }
 

@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import io.github.m0n0t0ne0ne.colophon.core.ChapterNumbering
 import io.github.m0n0t0ne0ne.colophon.playback.Chime
+import io.github.m0n0t0ne0ne.colophon.playback.ShakeStrength
 import android.net.Uri
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -44,6 +45,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         hub.longAwayRewindSec = prefs.getInt("resumeRewindSec", 15)
         hub.chimeSound = Chime.from(prefs.getString("sleepSound", null))
         hub.chimeVolume = prefs.getInt("sleepVolume", 85)
+        hub.shakeStrength = ShakeStrength.from(prefs.getString("sleepShakeStrength", null))
     }
 
     fun setSleepSound(sound: Chime) {
@@ -70,6 +72,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setSleepChime(on: Boolean) { sleepChime.value = on; prefs.edit().putBoolean("sleepChime", on).apply() }
     fun setSleepShake(on: Boolean) { sleepShake.value = on; prefs.edit().putBoolean("sleepShake", on).apply() }
     fun setSleepShakeMin(min: Int) { sleepShakeMin.value = min; prefs.edit().putInt("sleepShakeMin", min).apply() }
+
+    fun setShakeStrength(strength: ShakeStrength) {
+        if (strength == shakeStrength.value) return
+        shakeStrength.value = strength
+        hub.shakeStrength = strength
+        prefs.edit().putString("sleepShakeStrength", strength.name).apply()
+    }
 
     /** Starts a sleep timer for a number of minutes, or clears it when null. */
     fun setSleep(minutes: Int?) {
@@ -98,6 +107,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val sleepChime = MutableStateFlow(prefs.getBoolean("sleepChime", true))
     val sleepShake = MutableStateFlow(prefs.getBoolean("sleepShake", false))
     val sleepShakeMin = MutableStateFlow(prefs.getInt("sleepShakeMin", 5))
+    val shakeStrength = MutableStateFlow(ShakeStrength.from(prefs.getString("sleepShakeStrength", null)))
     val sleepSound = MutableStateFlow(Chime.from(prefs.getString("sleepSound", null)))
     val sleepVolume = MutableStateFlow(prefs.getInt("sleepVolume", 85))
 

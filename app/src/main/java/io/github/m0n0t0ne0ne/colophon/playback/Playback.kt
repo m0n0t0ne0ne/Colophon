@@ -355,6 +355,16 @@ class PlayerHub(private val context: Context) {
     @Volatile private var sleepLastPos = -1L
     @Volatile private var sleepChapterStarts: List<Long> = emptyList()
     private var shake: ShakeDetector? = null
+    private var shakeTester: ShakeDetector? = null
+    private val _shakeTest = MutableStateFlow<ShakeTest?>(null)
+    /** The running shake test, or null when none is running. */
+    val shakeTest: StateFlow<ShakeTest?> = _shakeTest.asStateFlow()
+    /** How hard a shake must be to count; set from the sleep timer sheet. */
+    @Volatile var shakeStrength = ShakeStrength.Medium
+        set(value) {
+            field = value
+            _shakeTest.value = _shakeTest.value?.copy(counted = null)
+        }
     /** The notification sound and its volume, set from settings. */
     @Volatile var chimeSound = Chime.Deep
     @Volatile var chimeVolume = 85
@@ -526,9 +536,11 @@ class PlayerHub(private val context: Context) {
     private fun startShake(extendMs: Long) {
         val manager = context.getSystemService(SensorManager::class.java) ?: return
         val sensor = manager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) ?: return
-        val detector = ShakeDetector {
+        val detector = ShakeDetector({ shakeStrength }) {
             scope.launch {
                 when {
+                    // A shake made while testing never adds time.
+                    _shakeTest.value != null -> Unit
                     sleepEndOfChapter -> {
                         // Turn the end-of-chapter timer into a fixed one so it can run past the chapter.
                         sleepRemainingMs = (sleepTargetMs - _state.value.positionMs).coerceAtLeast(0) + extendMs
@@ -541,6 +553,29 @@ class PlayerHub(private val context: Context) {
         }
         shake = detector
         manager.registerListener(detector, sensor, SensorManager.SENSOR_DELAY_UI)
+    }
+
+    /** Listens for shakes and plays the notification sound for each that counts, leaving the timer alone. */
+    fun startShakeTest() {
+        if (shakeTester != null) return
+        val manager = context.getSystemService(SensorManager::class.java) ?: return
+        val sensor = manager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) ?: return
+        _shakeTest.value = ShakeTest()
+        val detector = ShakeDetector(
+            { shakeStrength },
+            onReading = { force, settling -> _shakeTest.value = _shakeTest.value?.next(force, settling) },
+        ) {
+            _shakeTest.value = _shakeTest.value?.copy(counted = true)
+            playShakeAck()
+        }
+        shakeTester = detector
+        manager.registerListener(detector, sensor, SensorManager.SENSOR_DELAY_UI)
+    }
+
+    fun stopShakeTest() {
+        shakeTester?.let { context.getSystemService(SensorManager::class.java)?.unregisterListener(it) }
+        shakeTester = null
+        _shakeTest.value = null
     }
 
     /** Plays the chosen notification sound at the chosen volume. */

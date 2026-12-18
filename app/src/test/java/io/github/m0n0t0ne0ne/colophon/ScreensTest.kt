@@ -1,13 +1,17 @@
 package io.github.m0n0t0ne0ne.colophon
 
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.click
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.m0n0t0ne0ne.colophon.data.Book
 import io.github.m0n0t0ne0ne.colophon.data.Chapter
 import io.github.m0n0t0ne0ne.colophon.playback.PlayerState
+import io.github.m0n0t0ne0ne.colophon.playback.ShakeStrength
+import io.github.m0n0t0ne0ne.colophon.playback.ShakeTest
 import io.github.m0n0t0ne0ne.colophon.ui.*
 import androidx.compose.ui.graphics.Color
 import org.junit.Rule
@@ -104,6 +108,22 @@ class ScreensTest {
         rule.onRoot().performTouchInput { click(androidx.compose.ui.geometry.Offset(center.x, height * 0.42f)) }
         shoot("player-zoom")
     }
+
+    private fun sleepSheet(name: String, strength: ShakeStrength, test: ShakeTest?) {
+        val book = sampleBooks()[2]
+        rule.setContent {
+            ColophonTheme {
+                PlayerContent(book, PlayerState(bookId = 3, positionMs = 23 * hours, durationMs = 30 * hours, sleepLeftMs = 900_000, sleepChoice = "15"), chapters, BackgroundMode.Black, 0.6f,
+                    ArtColors(Color(0xFF6B3A28), Color(0xFFF0A868)), null, null, 0.6f, false, emptyList(), PlayerActions(),
+                    shakeExtendMin = 5, shakeStrength = strength, shakeTest = { test })
+            }
+        }
+        rule.onNodeWithText("15:00").performClick()
+        shoot(name)
+    }
+
+    @Test fun sleepShake() = sleepSheet("sleep-shake", ShakeStrength.Medium, null)
+    @Test fun sleepShakeTest() = sleepSheet("sleep-shake-test", ShakeStrength.Firm, ShakeTest(3.8f, true))
 
     @Test fun playerFinished() {
         val book = sampleBooks()[2].copy(finished = true)

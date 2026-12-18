@@ -43,7 +43,12 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -58,6 +63,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import coil.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -70,6 +77,8 @@ import io.github.m0n0t0ne0ne.colophon.core.formatClock
 import io.github.m0n0t0ne0ne.colophon.data.Book
 import io.github.m0n0t0ne0ne.colophon.data.Chapter
 import io.github.m0n0t0ne0ne.colophon.playback.PlayerState
+import io.github.m0n0t0ne0ne.colophon.playback.ShakeStrength
+import io.github.m0n0t0ne0ne.colophon.playback.ShakeTest
 import java.io.File
 
 private val OnArt = Color(0xFFF4F3EE)
@@ -93,6 +102,8 @@ data class PlayerActions(
     val onAccent: (Color?) -> Unit = {},
     val onDogear: (Color?) -> Unit = {},
     val onDogearOpacity: (Float) -> Unit = {},
+    val onShakeStrength: (ShakeStrength) -> Unit = {},
+    val onShakeTest: (Boolean) -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -110,6 +121,11 @@ fun PlayerContent(
     romanNumber: Boolean,
     jumps: List<Long>,
     actions: PlayerActions,
+    /** Minutes each shake adds, or null when shake to extend is off. */
+    shakeExtendMin: Int? = null,
+    shakeStrength: ShakeStrength = ShakeStrength.Medium,
+    /** Read only where the meter is drawn, so sensor readings don't recompose the whole player. */
+    shakeTest: () -> ShakeTest? = { null },
 ) {
     var sheet by remember { mutableStateOf<String?>(null) }
     var dragging by remember { mutableStateOf<Float?>(null) }
@@ -398,6 +414,7 @@ fun PlayerContent(
                         sleepCustom.toIntOrNull()?.takeIf { it > 0 }?.let { actions.onSleep(it); sleepCustom = ""; sheet = null }
                     }
                 }
+                if (shakeExtendMin != null) ShakeStrengthSection(shakeExtendMin, shakeStrength, shakeTest, actions)
                 if (state.sleepLeftMs != null) SecondaryButton("Turn off", Modifier.fillMaxWidth()) { actions.onSleep(null); sheet = null }
             }
         }
@@ -531,6 +548,75 @@ private fun Tool(label: String, modifier: Modifier, icon: ImageVector? = null, t
         else Text(text.orEmpty(), style = TextStyle(fontFamily = Sans, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, color = OnArt))
         Spacer(Modifier.height(4.dp))
         Text(label, style = TextStyle(fontFamily = Sans, fontSize = 11.sp, color = OnArt), maxLines = 1)
+    }
+}
+
+/** The shake strength slider and its test, which plays the notification sound without adding time. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ShakeStrengthSection(extendMin: Int, strength: ShakeStrength, test: () -> ShakeTest?, actions: PlayerActions) {
+    val testing by remember(test) { derivedStateOf { test() != null } }
+    val stop by rememberUpdatedState { actions.onShakeTest(false) }
+    // The test ends with the sheet, and when the app leaves the screen.
+    DisposableEffect(Unit) { onDispose { stop() } }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { stop() }
+
+    HorizontalDivider(color = C.Line, modifier = Modifier.padding(vertical = 4.dp))
+    Column {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Shake strength", style = Body)
+            Text(strength.label, style = Small)
+        }
+        Text("How hard you need to shake to add $extendMin min.", style = Tiny)
+        val last = ShakeStrength.entries.lastIndex
+        Slider(
+            value = strength.ordinal.toFloat(),
+            onValueChange = { actions.onShakeStrength(ShakeStrength.entries[it.roundToInt().coerceIn(0, last)]) },
+            valueRange = 0f..last.toFloat(),
+            steps = last - 1,
+            modifier = Modifier.semantics { contentDescription = "Shake strength"; stateDescription = strength.label },
+            thumb = { Box(Modifier.size(20.dp).background(C.Text, CircleShape)) },
+            track = {
+                Box(Modifier.fillMaxWidth().height(4.dp).background(C.Border, CircleShape)) {
+                    Box(Modifier.fillMaxWidth(strength.ordinal / last.toFloat()).fillMaxHeight().background(C.Text, CircleShape))
+                }
+            },
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Light", style = Tiny)
+            Text("Hard", style = Tiny)
+        }
+    }
+    if (testing) PrimaryButton("Stop test", Modifier.fillMaxWidth()) { actions.onShakeTest(false) }
+    else SecondaryButton("Test shake", Modifier.fillMaxWidth()) { actions.onShakeTest(true) }
+    // Holds its space when idle so the button stays put under the finger.
+    Column(Modifier.fillMaxWidth().heightIn(min = 58.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (testing) {
+            ShakeMeter(strength, test)
+            Text(
+                when (test()?.counted) {
+                    true -> "That counts as a shake."
+                    false -> "Too gentle. This would be ignored."
+                    null -> "Shake the phone. You hear the sound when it counts. No time is added."
+                },
+                style = Tiny, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
+    }
+}
+
+/** Shows the force of the movement, with a line at the force the chosen strength needs. */
+@Composable
+private fun ShakeMeter(strength: ShakeStrength, test: () -> ShakeTest?) {
+    fun fraction(g: Float) = ((g - 1f) / 4f).coerceIn(0f, 1f)
+    Canvas(Modifier.fillMaxWidth().height(16.dp)) {
+        val bar = 8.dp.toPx()
+        val top = (size.height - bar) / 2
+        val radius = androidx.compose.ui.geometry.CornerRadius(bar / 2)
+        val line = 2.dp.toPx()
+        drawRoundRect(C.Border, Offset(0f, top), androidx.compose.ui.geometry.Size(size.width, bar), radius)
+        drawRoundRect(C.Accent, Offset(0f, top), androidx.compose.ui.geometry.Size(size.width * fraction(test()?.force ?: 1f), bar), radius)
+        drawRect(C.Text, Offset(size.width * fraction(strength.g) - line / 2, 0f), androidx.compose.ui.geometry.Size(line, size.height))
     }
 }
 
