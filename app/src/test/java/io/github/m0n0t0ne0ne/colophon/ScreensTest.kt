@@ -125,6 +125,29 @@ class ScreensTest {
     @Test fun sleepShake() = sleepSheet("sleep-shake", ShakeStrength.Medium, null)
     @Test fun sleepShakeTest() = sleepSheet("sleep-shake-test", ShakeStrength.Firm, ShakeTest(3.8f, true))
 
+    @Test fun sleepShakeTestClosed() {
+        // Start and stop a test: the sheet must return to its resting height.
+        val test = androidx.compose.runtime.mutableStateOf<ShakeTest?>(null)
+        rule.setContent {
+            ColophonTheme {
+                PlayerContent(sampleBooks()[2], PlayerState(bookId = 3, positionMs = 23 * hours, durationMs = 30 * hours, sleepLeftMs = 900_000, sleepChoice = "15"), chapters, BackgroundMode.Black, 0.6f,
+                    ArtColors(Color(0xFF6B3A28), Color(0xFFF0A868)), null, null, 0.6f, false, emptyList(),
+                    PlayerActions(onShakeTest = { test.value = if (it) ShakeTest(3f, true) else null }),
+                    shakeExtendMin = 5, shakeTest = { test.value })
+            }
+        }
+        rule.onNodeWithText("15:00").performClick()
+        fun titleTop(): Float {
+            rule.waitForIdle()
+            return rule.onNodeWithText("Sleep timer").fetchSemanticsNode().boundsInRoot.top
+        }
+        val resting = titleTop()
+        rule.onNodeWithText("Test shake").performClick()
+        org.junit.Assert.assertTrue(titleTop() < resting)
+        rule.onNodeWithText("Stop test").performClick()
+        org.junit.Assert.assertEquals(resting, titleTop(), 0.5f)
+    }
+
     @Test fun playerFinished() {
         val book = sampleBooks()[2].copy(finished = true)
         val swatches = listOf(Color(0xFFF0A868), Color(0xFFE8604C), Color(0xFF9CC2DE), Color(0xFFBFA98C))

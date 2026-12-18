@@ -1,6 +1,6 @@
 # Colophon — Claude Code working notes
 
-Colophon is a free, private, **fully-local** Android audiobook player. Current version: **0.9.47**.
+Colophon is a free, private, **fully-local** Android audiobook player. Current version: **0.9.48**.
 The deeper reference is the project doc `COLOPHON_PROJECT_HANDOFF.md` (kept in the Claude project, and alongside this file if copied in) — read it for app behavior, design tokens, and history.
 
 ## Hard invariants — do not break

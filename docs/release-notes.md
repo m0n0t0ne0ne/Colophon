@@ -1,5 +1,4 @@
-Choose how hard you need to shake to add sleep time.
+Tidies the sleep timer window.
 
-- The sleep timer window has a new Shake strength slider with five levels, from very light to hard. It shows when Shake to extend is on in Settings.
-- Test shake lets you try a level: you hear your notification sound when a shake counts, and no time is added.
-- The starting level is Medium, which is firmer than before, so small movements are less likely to add time. Choose Light for the old behavior.
+- Turn off now sits with the timer choices, above Shake strength.
+- The empty space under Test shake is gone. The window grows to show the shake bar only while you are testing, then closes up again.
