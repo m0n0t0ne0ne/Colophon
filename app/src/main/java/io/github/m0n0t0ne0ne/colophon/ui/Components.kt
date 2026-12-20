@@ -199,11 +199,12 @@ fun Cover(book: Book, size: Dp, modifier: Modifier = Modifier, numberOnly: Boole
     val shape = RoundedCornerShape(0.dp)
     val path = book.coverPath
     // The finished mark: a translucent Colophon bookmark hanging from the top-right corner, shown on
-    // every cover of a finished book. Decorative fanned backs (plain) are skipped. Colour and opacity
-    // come from explicit overrides (the player's live picker/slider) or, elsewhere, from the per-book
-    // preferences, falling back to the cover's own accent and 60%.
+    // every cover of a finished book, including the fanned backs in a series stack (their top-right
+    // corner peeks out uncovered, so the mark stays visible). Colour and opacity come from explicit
+    // overrides (the player's live picker/slider) or, elsewhere, from the per-book preferences,
+    // falling back to the cover's own accent and 60%.
     val ctx = LocalContext.current
-    val showCue = book.finished && showFinished && !plain
+    val showCue = book.finished && showFinished
     var resolved by remember(path, showCue, book.id) { mutableStateOf(cueOverride(ctx, book.id) ?: CoverAccents.cached(path) ?: C.Accent) }
     LaunchedEffect(path, showCue, book.id) {
         if (showCue && cueColor == null) resolved = cueOverride(ctx, book.id) ?: (path?.let { CoverAccents.get(it) } ?: C.Accent)

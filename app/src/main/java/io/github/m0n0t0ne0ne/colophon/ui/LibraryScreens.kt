@@ -152,7 +152,7 @@ private fun ContinueRow(book: Book, onClick: () -> Unit, onHide: () -> Unit, onE
             DropdownMenuItem(text = { Text("Book details") }, onClick = { menu = false; onEdit() })
             DropdownMenuItem(text = { Text("Remove from library", color = C.Warn) }, onClick = { menu = false; confirm = true })
         }
-        Cover(book, 88.dp)
+        Cover(book, 100.dp)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(book.title, style = BookTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
             book.series?.let { Text(it, style = Small, maxLines = 1, overflow = TextOverflow.Ellipsis) }
@@ -197,11 +197,13 @@ private fun RemoveBookDialog(title: String, onDismiss: () -> Unit, onConfirm: ()
 
 @Composable
 private fun SeriesRow(group: SeriesGroup, large: Boolean = false, onClick: () -> Unit) {
-    // On the Series tab the fan is larger, matching the Continue listening cover size (88dp).
-    val front = if (large) 88 else 72
+    // On the Series tab the fan is larger, matching the Continue listening cover size (100dp).
+    // dx is the horizontal step between fanned covers: wide enough that each book behind the front
+    // one peeks out far enough to show its own finished bookmark (top-right corner) uncovered.
+    val front = if (large) 100 else 84
     val step = if (large) 7 else 6
-    val dx = if (large) 27 else 22
-    val dy = if (large) 4 else 3
+    val dx = if (large) 38 else 30
+    val dy = if (large) 5 else 4
     val boxW = (dx * 2 + (front - step * 2)).dp
     Column {
         HorizontalDivider(color = C.Line)
@@ -293,7 +295,7 @@ private fun SeriesBookRow(book: Book, onOpen: () -> Unit, onEdit: () -> Unit, on
             Modifier.fillMaxWidth().combinedClickable(onClick = onOpen, onLongClick = { menu = true }, onLongClickLabel = "Book options").padding(vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
-            Cover(book, 72.dp, numberOnly = true, roman = roman)
+            Cover(book, 84.dp, numberOnly = true, roman = roman)
             Column(Modifier.weight(1f)) {
                 Text(book.title, style = BookTitle.copy(fontSize = 18.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 val meta = listOfNotNull(
